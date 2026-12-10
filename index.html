@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SPIDER-MAN 3D // Manhattan Web Swing</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070d1f;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+      touch-action: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Spider-Tech HUD Overlay */
+    .hud-top {
+      position: fixed;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+      gap: 10px;
+    }
+
+    .hud-box {
+      background: linear-gradient(135deg, rgba(160, 12, 28, 0.92), rgba(14, 34, 84, 0.92));
+      border: 2px solid #ff2a3c;
+      border-radius: 12px;
+      padding: 8px 14px;
+      box-shadow: 0 4px 14px rgba(255, 42, 60, 0.35), inset 0 0 12px rgba(255, 255, 255, 0.12);
+      font-weight: 900;
+      letter-spacing: 0.6px;
+    }
+
+    .hud-title {
+      font-size: clamp(0.95rem, 2.5vw, 1.35rem);
+      color: #fff;
+      font-style: italic;
+      text-shadow: 2px 2px 0 #7a000d;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-stats {
+      display: flex;
+      gap: 14px;
+      font-size: clamp(0.9rem, 2.4vw, 1.15rem);
+      align-items: center;
+    }
+
+    .hud-stats span {
+      color: #4dd2ff;
+      text-shadow: 0 0 8px rgba(77, 210, 255, 0.7);
+    }
+
+    .btn-reset {
+      pointer-events: auto;
+      background: #e11d38;
+      color: #fff;
+      border: 2px solid #fff;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-weight: bold;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    /* Spider-Sense / Suit Alert Banner */
+    #alert-banner {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) scale(0);
+      background: linear-gradient(90deg, #b80d22, #ff2a3c, #b80d22);
+      color: #fff;
+      font-weight: 900;
+      font-size: clamp(0.85rem, 2.4vw, 1.1rem);
+      padding: 7px 20px;
+      border-radius: 999px;
+      border: 2px solid #4dd2ff;
+      box-shadow: 0 0 22px rgba(255, 42, 60, 0.85);
+      transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      z-index: 10;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    #alert-banner.active {
+      transform: translateX(-50%) scale(1);
+    }
+
+    /* Crosshair / Web Target Reticle */
+    #web-reticle {
+      position: fixed;
+      top: 42%;
+      left: 50%;
+      width: 34px;
+      height: 34px;
+      margin-left: -17px;
+      margin-top: -17px;
+      border: 2px solid rgba(77, 210, 255, 0.75);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 8;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    #web-reticle::before, #web-reticle::after {
+      content: '';
+      position: absolute;
+      background: rgba(77, 210, 255, 0.85);
+    }
+    #web-reticle::before { top: 50%; left: -6px; right: -6px; height: 2px; margin-top: -1px; }
+    #web-reticle::after { left: 50%; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; }
+
+    #web-reticle.swinging {
+      border-color: #ff2a3c;
+      transform: scale(1.25) rotate(45deg);
+    }
+
+    /* Victory Overlay */
+    #victory-screen {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 10, 28, 0.78);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+      padding: 20px;
+    }
+
+    #victory-screen.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .victory-card {
+      background: linear-gradient(155deg, #9c0d1f 0%, #0b1e4d 100%);
+      border: 3px solid #4dd2ff;
+      border-radius: 22px;
+      padding: 28px 34px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.7), 0 0 28px rgba(77, 210, 255, 0.45);
+      transform: scale(0.85);
+      transition: transform 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #victory-screen.show .victory-card {
+      transform: scale(1);
+    }
+
+    .victory-badge {
+      display: inline-block;
+      background: #4dd2ff;
+      color: #06122e;
+      font-weight: 900;
+      font-size: 0.78rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      letter-spacing: 1.5px;
+      margin-bottom: 10px;
+    }
+
+    .victory-title {
+      font-size: clamp(1.6rem, 5vw, 2.2rem);
+      font-weight: 900;
+      font-style: italic;
+      color: #fff;
+      text-shadow: 3px 3px 0 #7a000d;
+      margin-bottom: 6px;
+    }
+
+    .victory-sub {
+      color: #d6ecff;
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+
+    .victory-stats {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(77, 210, 255, 0.45);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 22px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      color: #99d6ff;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .stat-val {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #fff;
+      margin-top: 2px;
+    }
+
+    .rank-s { color: #4dd2ff; text-shadow: 0 0 12px #00aaff; }
+    .rank-a { color: #00ff99; }
+    .rank-b { color: #ffd700; }
+    .rank-c { color: #ffffff; }
+
+    .btn-play-again {
+      background: linear-gradient(180deg, #ff334b 0%, #b80d22 100%);
+      color: #fff;
+      border: 2px solid #4dd2ff;
+      border-radius: 999px;
+      padding: 12px 28px;
+      font-size: 1.05rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #59000a;
+    }
+
+    .btn-play-again:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #59000a;
+    }
+
+    /* Desktop Controls Hint */
+    .desktop-hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(7, 13, 31, 0.78);
+      border: 1px solid rgba(77, 210, 255, 0.5);
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      z-index: 10;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .key {
+      background: #e11d38;
+      color: #fff;
+      font-weight: 900;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.4);
+    }
+
+    /* Touch Controls (Mobile & Tablet) */
+    #joystick-zone {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: rgba(14, 34, 84, 0.52);
+      border: 3px solid rgba(255, 42, 60, 0.8);
+      z-index: 20;
+      touch-action: none;
+    }
+
+    #joystick-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 50px;
+      height: 50px;
+      margin-top: -25px;
+      margin-left: -25px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ff4d63, #9c0d1f);
+      border: 2px solid #fff;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+      pointer-events: none;
+    }
+
+    .action-buttons {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      gap: 12px;
+      z-index: 20;
+    }
+
+    .touch-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      font-weight: 900;
+      font-size: 0.78rem;
+      color: #fff;
+      box-shadow: 0 5px 0 rgba(0,0,0,0.45);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      touch-action: none;
+    }
+
+    .touch-btn:active {
+      transform: translateY(3px);
+    }
+
+    #btn-zip {
+      background: radial-gradient(circle at 30% 30%, #00bfff, #005599);
+    }
+
+    #btn-swing {
+      background: radial-gradient(circle at 30% 30%, #ff334b, #9c0d1f);
+    }
+
+    #btn-jump {
+      background: radial-gradient(circle at 30% 30%, #2b59c3, #11265c);
+    }
+
+    @media (max-width: 768px) {
+      .desktop-hint { display: none; }
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+  <div class="hud-top">
+    <div class="hud-box hud-title">🕷️ SPIDER-MAN 3D</div>
+    <div class="hud-box hud-stats">
+      <div>TOKENS: <span id="tokenCount">0</span>/30</div>
+      <div>ALT: <span id="altMeter">0</span>m</div>
+      <div><span id="timer">0.0</span>s</div>
+      <button class="btn-reset" onclick="resetGame()">↻ Reset</button>
+    </div>
+  </div>
+
+  <div id="alert-banner">🕷️ ALL TOKENS SECURED! SWING TO THE AVENGERS BEACON! 🕷️</div>
+  <div id="web-reticle"></div>
+
+  <!-- Mission Complete Overlay -->
+  <div id="victory-screen">
+    <div class="victory-card">
+      <div class="victory-badge">MANHATTAN PATROL // COMPLETE</div>
+      <div class="victory-title">CITY SAVED!</div>
+      <div class="victory-sub">All 30 Spider-Tech Tokens secured across the skyline!</div>
+      <div class="victory-stats">
+        <div>
+          <div class="stat-label">Tokens</div>
+          <div class="stat-val" id="final-tokens">30/30</div>
+        </div>
+        <div>
+          <div class="stat-label">Time</div>
+          <div class="stat-val" id="final-time">0.0s</div>
+        </div>
+        <div>
+          <div class="stat-label">Rank</div>
+          <div class="stat-val rank-s" id="final-rank">S</div>
+        </div>
+      </div>
+      <button class="btn-play-again" onclick="resetGame()">🕷️ PATROL AGAIN</button>
+    </div>
+  </div>
+
+  <div class="desktop-hint">
+    <span class="key">WASD</span> Move &nbsp;|&nbsp;
+    <span class="key">E</span> Web Swing &nbsp;|&nbsp;
+    <span class="key">Shift</span> Web Zip &nbsp;|&nbsp;
+    <span class="key">Space</span> Jump &nbsp;|&nbsp;
+    <span class="key">Drag</span> Look All Around & Up/Down
+  </div>
+
+  <!-- Touch Controls -->
+  <div id="joystick-zone">
+    <div id="joystick-knob"></div>
+  </div>
+
+  <div class="action-buttons">
+    <button class="touch-btn" id="btn-zip">WEB<br>ZIP</button>
+    <button class="touch-btn" id="btn-swing">WEB<br>SWING</button>
+    <button class="touch-btn" id="btn-jump">JUMP</button>
+  </div>
+
+  <canvas id="game-canvas"></canvas>
+
+  <script>
+    // --- SPIDER-TECH AUDIO SYNTHESIZER ---
+    let audioCtx = null;
+    function playSound(type) {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+
+        if (type === 'web') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(750, now);
+          osc.frequency.exponentialRampToValueAtTime(190, now + 0.14);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (type === 'zip') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(300, now);
+          osc.frequency.exponentialRampToValueAtTime(980, now + 0.18);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } else if (type === 'token') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.setValueAtTime(1318.5, now + 0.06);
+          gain.gain.setValueAtTime(0.13, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        } else if (type === 'victory') {
+          const notes = [440, 554.37, 659.25, 880, 1108.73];
+          notes.forEach((f, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now + idx * 0.1);
+            gain.gain.setValueAtTime(0.11, now + idx * 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.45);
+            osc.start(now + idx * 0.1);
+            osc.stop(now + idx * 0.1 + 0.45);
+          });
+        }
+      } catch (e) {}
+    }
+
+    // --- SCENE, CAMERA, RENDERER ---
+    const canvas = document.getElementById('game-canvas');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1533);
+    scene.fog = new THREE.Fog(0x0b1533, 60, 220);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 350);
+    camera.position.set(0, 15, 25);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+
+    // --- LIGHTING ---
+    const hemiLight = new THREE.HemisphereLight(0x88b8ff, 0x1a2238, 1.0);
+    scene.add(hemiLight);
+
+    const moonLight = new THREE.DirectionalLight(0xdceaff, 1.15);
+    moonLight.position.set(45, 90, 40);
+    moonLight.castShadow = true;
+    moonLight.shadow.mapSize.width = 1024;
+    moonLight.shadow.mapSize.height = 1024;
+    scene.add(moonLight);
+
+    // --- MANHATTAN STREETS & SKYSCRAPERS ---
+    const CITY_LIMIT = 95;
+
+    function createStreetTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1b2234';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#33415c';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(4, 4, 248, 248);
+      ctx.setLineDash([16, 14]);
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(128, 0); ctx.lineTo(128, 256);
+      ctx.moveTo(0, 128); ctx.lineTo(256, 128);
+      ctx.stroke();
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(16, 16);
+      return tex;
+    }
+
+    const streetGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(CITY_LIMIT * 2.2, CITY_LIMIT * 2.2),
+      new THREE.MeshStandardMaterial({ map: createStreetTexture(), roughness: 0.85 })
+    );
+    streetGround.rotation.x = -Math.PI / 2;
+    streetGround.receiveShadow = true;
+    scene.add(streetGround);
+
+    function createWindowTexture(baseHex, litHex) {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 128, 256);
+      for (let y = 10; y < 246; y += 18) {
+        for (let x = 10; x < 118; x += 20) {
+          ctx.fillStyle = Math.random() > 0.35 ? litHex : '#0a1124';
+          ctx.fillRect(x, y, 12, 10);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    const buildings = [];
+    const bTex1 = createWindowTexture('#162447', '#ffd166');
+    const bTex2 = createWindowTexture('#1f2f54', '#4dd2ff');
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x2a3550, roughness: 0.7 });
+
+    function addSkyscraper(x, z, w, h, d, style = 1) {
+      const mat = new THREE.MeshStandardMaterial({
+        map: style === 1 ? bTex1 : bTex2,
+        roughness: 0.45
+      });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [mat, mat, roofMat, roofMat, mat, mat]);
+      mesh.position.set(x, h / 2, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.3, 0.5, d + 0.3),
+        new THREE.MeshBasicMaterial({ color: style === 1 ? 0xff2a3c : 0x4dd2ff })
+      );
+      trim.position.set(x, h, z);
+      scene.add(trim);
+
+      buildings.push({ x, z, halfW: w / 2, halfD: d / 2, height: h });
+    }
+
+    const buildingCoords = [
+      [-26, -26, 14, 38, 14, 1], [26, -26, 14, 44, 14, 2],
+      [-26, 26, 14, 36, 14, 2],  [26, 26, 14, 42, 14, 1],
+      [-56, -26, 16, 52, 16, 2], [56, -26, 16, 48, 16, 1],
+      [-56, 26, 16, 46, 16, 1],  [56, 26, 16, 54, 16, 2],
+      [0, -56, 18, 58, 16, 2],   [0, 56, 18, 50, 16, 1],
+      [-56, 0, 15, 40, 15, 1],   [56, 0, 15, 45, 15, 2],
+      [-28, -62, 14, 34, 14, 1], [28, -62, 14, 38, 14, 2],
+      [-28, 62, 14, 35, 14, 2],  [28, 62, 14, 40, 14, 1]
+    ];
+    buildingCoords.forEach(b => addSkyscraper(...b));
+
+    // --- AVENGERS / SPIDER BEACON (Ending Goal at Center Plaza) ---
+    const goalBeacon = new THREE.Group();
+    goalBeacon.position.set(0, 0, 0);
+    goalBeacon.visible = false;
+    scene.add(goalBeacon);
+
+    const beaconRing = new THREE.Mesh(
+      new THREE.TorusGeometry(3.4, 0.28, 16, 48),
+      new THREE.MeshBasicMaterial({ color: 0x4dd2ff })
+    );
+    beaconRing.rotation.x = Math.PI / 2;
+    beaconRing.position.y = 0.4;
+    goalBeacon.add(beaconRing);
+
+    const beaconBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.6, 2.6, 80, 24, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x4dd2ff,
+        transparent: true,
+        opacity: 0.24,
+        side: THREE.DoubleSide
+      })
+    );
+    beaconBeam.position.y = 40;
+    goalBeacon.add(beaconBeam);
+
+    // --- 3D SPIDER-MAN CHARACTER MODEL ---
+    const spideyRed = new THREE.MeshStandardMaterial({ color: 0xd9162a, roughness: 0.35 });
+    const spideyBlue = new THREE.MeshStandardMaterial({ color: 0x0e2f78, roughness: 0.45 });
+    const eyeWhite = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x88ccff,
+      emissiveIntensity: 0.35
+    });
+    const eyeTrim = new THREE.MeshStandardMaterial({ color: 0x0a0a0a });
+
+    const player = new THREE.Group();
+    scene.add(player);
+
+    const spideyBody = new THREE.Group();
+    spideyBody.position.y = 1.3;
+    player.add(spideyBody);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 20), spideyRed);
+    head.scale.set(0.92, 1.08, 0.96);
+    head.position.set(0, 0.92, 0);
+    spideyBody.add(head);
+
+    [-0.17, 0.17].forEach((x, idx) => {
+      const border = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), eyeTrim);
+      border.scale.set(1.15, 0.72, 0.35);
+      border.position.set(x, 0.95, 0.4);
+      border.rotation.z = idx === 0 ? -0.35 : 0.35;
+      border.rotation.y = idx === 0 ? -0.25 : 0.25;
+      spideyBody.add(border);
+
+      const lens = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), eyeWhite);
+      lens.scale.set(1.1, 0.68, 0.38);
+      lens.position.set(x, 0.95, 0.42);
+      lens.rotation.z = idx === 0 ? -0.35 : 0.35;
+      lens.rotation.y = idx === 0 ? -0.25 : 0.25;
+      spideyBody.add(lens);
+    });
+
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.85, 16), spideyRed);
+    torso.position.y = 0.22;
+    spideyBody.add(torso);
+
+    const sideBlueL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 0.42), spideyBlue);
+    sideBlueL.position.set(-0.27, 0.2, 0);
+    spideyBody.add(sideBlueL);
+
+    const sideBlueR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 0.42), spideyBlue);
+    sideBlueR.position.set(0.27, 0.2, 0);
+    spideyBody.add(sideBlueR);
+
+    const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 14), spideyBlue);
+    pelvis.position.y = -0.22;
+    spideyBody.add(pelvis);
+
+    function makeLimb(x, y, isArm) {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, y, 0);
+      const upper = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.09, 0.52, 10),
+        isArm ? spideyRed : spideyBlue
+      );
+      upper.position.y = -0.26;
+      pivot.add(upper);
+
+      const lower = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.08, 0.52, 10),
+        spideyRed
+      );
+      lower.position.y = -0.74;
+      pivot.add(lower);
+
+      spideyBody.add(pivot);
+      return pivot;
+    }
+
+    const leftArm = makeLimb(-0.44, 0.55, true);
+    const rightArm = makeLimb(0.44, 0.55, true);
+    const leftLeg = makeLimb(-0.17, -0.25, false);
+    const rightLeg = makeLimb(0.17, -0.25, false);
+
+    // --- 3D WEB LINE ---
+    const webMat = new THREE.LineBasicMaterial({ color: 0xffffff });
+    const webGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 10, 0)
+    ]);
+    const webLine = new THREE.Line(webGeo, webMat);
+    webLine.visible = false;
+    scene.add(webLine);
+
+    // --- SPIDER-TECH TOKENS ---
+    const TOTAL_TOKENS = 30;
+    let collectedTokens = 0;
+    let tokens = [];
+    const tokenGeo = new THREE.OctahedronGeometry(0.95, 0);
+    const tokenMat = new THREE.MeshStandardMaterial({
+      color: 0x4dd2ff,
+      emissive: 0x0077cc,
+      metalness: 0.7,
+      roughness: 0.2
+    });
+
+    function spawnAllTokens() {
+      tokens.forEach(t => scene.remove(t));
+      tokens = [];
+
+      buildings.forEach(b => {
+        const mesh = new THREE.Mesh(tokenGeo, tokenMat);
+        mesh.position.set(b.x, b.height + 1.6, b.z);
+        scene.add(mesh);
+        tokens.push(mesh);
+      });
+
+      const airCoords = [
+        [0, 2.2, -16], [0, 2.2, 24], [-14, 2.2, 0], [14, 2.2, 0],
+        [-14, 14, -14], [14, 14, -14], [-14, 14, 14], [14, 14, 14],
+        [-42, 24, -14], [42, 24, -14], [-42, 24, 14], [42, 24, 14],
+        [0, 26, -40], [0, 26, 40]
+      ];
+      airCoords.forEach(([x, y, z]) => {
+        const mesh = new THREE.Mesh(tokenGeo, tokenMat);
+        mesh.position.set(x, y, z);
+        scene.add(mesh);
+        tokens.push(mesh);
+      });
+    }
+
+    // --- MOVEMENT & WEB-SWINGING CONTROLS ---
+    let pos = new THREE.Vector3(0, 0, 12);
+    let velX = 0;
+    let velY = 0;
+    let velZ = 0;
+    let isGrounded = true;
+    let facingAngle = Math.PI;
+    let camYaw = 0;
+    let camPitch = 0.28; // Vertical camera angle (-0.85 look up to +0.85 look down)
+    let isSwinging = false;
+    let swingTimer = 0;
+    let webAnchor = new THREE.Vector3();
+    let zipTimer = 0;
+    let isStageClear = false;
+    let startTime = performance.now();
+    let finalTimeStr = '0.0';
+
+    const keys = {};
+    let joyX = 0;
+    let joyZ = 0;
+
+    function findNearestAnchor() {
+      let bestPoint = null;
+      let bestScore = Infinity;
+
+      const forwardX = -Math.sin(camYaw);
+      const forwardZ = -Math.cos(camYaw);
+
+      for (const b of buildings) {
+        const anchorY = Math.max(pos.y + 24, b.height + 6);
+        const dx = b.x - pos.x;
+        const dz = b.z - pos.z;
+        const dist = Math.hypot(dx, dz);
+
+        if (dist > 5 && dist < 75) {
+          const dirDot = (dx / dist) * forwardX + (dz / dist) * forwardZ;
+          const score = dist - dirDot * 32;
+          if (score < bestScore) {
+            bestScore = score;
+            bestPoint = new THREE.Vector3(b.x, anchorY, b.z);
+          }
+        }
+      }
+
+      if (!bestPoint) {
+        bestPoint = new THREE.Vector3(
+          pos.x + forwardX * 26,
+          pos.y + 34,
+          pos.z + forwardZ * 26
+        );
+      }
+      return bestPoint;
+    }
+
+    function startWebSwing() {
+      if (isStageClear || isSwinging) return;
+      webAnchor = findNearestAnchor();
+      isSwinging = true;
+      isGrounded = false;
+      swingTimer = 0;
+
+      const dirX = webAnchor.x - pos.x;
+      const dirZ = webAnchor.z - pos.z;
+      const len = Math.hypot(dirX, dirZ) || 1;
+      velX = (dirX / len) * 28;
+      velZ = (dirZ / len) * 28;
+      velY = 0.95;
+
+      webLine.visible = true;
+      document.getElementById('web-reticle').classList.add('swinging');
+      playSound('web');
+    }
+
+    function stopWebSwing() {
+      if (!isSwinging) return;
+      isSwinging = false;
+      webLine.visible = false;
+      document.getElementById('web-reticle').classList.remove('swinging');
+      if (velY > 0) velY += 0.35;
+    }
+
+    function doJump() {
+      if (isStageClear) return;
+      if (isSwinging) {
+        stopWebSwing();
+        velY = 1.15;
+        playSound('zip');
+      } else if (isGrounded) {
+        velY = 1.05;
+        isGrounded = false;
+        playSound('web');
+      }
+    }
+
+    function doWebZip() {
+      if (isStageClear || zipTimer > 0) return;
+      stopWebSwing();
+      const forwardX = -Math.sin(camYaw);
+      const forwardZ = -Math.cos(camYaw);
+      velX = forwardX * 34;
+      velZ = forwardZ * 34;
+      velY = 1.25;
+      isGrounded = false;
+      zipTimer = 18;
+      playSound('zip');
+    }
+
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (e.code === 'Space') doJump();
+      if (e.code === 'KeyE') startWebSwing();
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') doWebZip();
+    });
+
+    window.addEventListener('keyup', e => {
+      keys[e.code] = false;
+      if (e.code === 'KeyE') stopWebSwing();
+    });
+
+    // Camera Drag (Horizontal Yaw + Vertical Pitch)
+    let isDraggingCamera = false;
+    let lastPointerX = 0;
+    let lastPointerY = 0;
+
+    function clampPitch(val) {
+      return Math.max(-0.95, Math.min(0.95, val));
+    }
+
+    canvas.addEventListener('mousedown', e => {
+      isDraggingCamera = true;
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+      if (e.button === 2) startWebSwing();
+    });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    window.addEventListener('mouseup', e => {
+      isDraggingCamera = false;
+      if (e.button === 2) stopWebSwing();
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (!isDraggingCamera) return;
+      const dx = e.clientX - lastPointerX;
+      const dy = e.clientY - lastPointerY;
+      camYaw -= dx * 0.008;
+      camPitch = clampPitch(camPitch - dy * 0.007);
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+    });
+
+    // Touch Camera Drag (Horizontal + Vertical)
+    let camTouchId = null;
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyTouchId = null;
+
+    canvas.addEventListener('touchstart', e => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        const rect = joyZone.getBoundingClientRect();
+        const insideJoy = t.clientX >= rect.left && t.clientX <= rect.right &&
+                          t.clientY >= rect.top && t.clientY <= rect.bottom;
+        if (!insideJoy && camTouchId === null) {
+          camTouchId = t.identifier;
+          lastPointerX = t.clientX;
+          lastPointerY = t.clientY;
+          break;
+        }
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', e => {
+      if (camTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === camTouchId) {
+          const dx = t.clientX - lastPointerX;
+          const dy = t.clientY - lastPointerY;
+          camYaw -= dx * 0.01;
+          camPitch = clampPitch(camPitch - dy * 0.009);
+          lastPointerX = t.clientX;
+          lastPointerY = t.clientY;
+          break;
+        }
+      }
+    }, { passive: true });
+
+    function endCamTouch(e) {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === camTouchId) camTouchId = null;
+      }
+    }
+    canvas.addEventListener('touchend', endCamTouch);
+    canvas.addEventListener('touchcancel', endCamTouch);
+
+    // Joystick Touch Events
+    function updateJoystick(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width / 2 - 20;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyX = dx / maxR;
+      joyZ = dy / maxR;
+    }
+
+    joyZone.addEventListener('touchstart', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoystick(t.clientX, t.clientY);
+    }, { passive: false });
+
+    joyZone.addEventListener('touchmove', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          updateJoystick(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+        }
+      }
+    }, { passive: false });
+
+    function resetJoystick(e) {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          joyTouchId = null;
+          joyX = 0;
+          joyZ = 0;
+          joyKnob.style.transform = 'translate(0px, 0px)';
+        }
+      }
+    }
+    joyZone.addEventListener('touchend', resetJoystick);
+    joyZone.addEventListener('touchcancel', resetJoystick);
+
+    // Touch Action Buttons
+    const swingBtn = document.getElementById('btn-swing');
+    swingBtn.addEventListener('touchstart', e => { e.preventDefault(); startWebSwing(); }, { passive: false });
+    swingBtn.addEventListener('touchend', e => { e.preventDefault(); stopWebSwing(); }, { passive: false });
+
+    document.getElementById('btn-jump').addEventListener('touchstart', e => { e.preventDefault(); doJump(); }, { passive: false });
+    document.getElementById('btn-zip').addEventListener('touchstart', e => { e.preventDefault(); doWebZip(); }, { passive: false });
+
+    function lerpAngle(current, target, t) {
+      let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      return current + diff * t;
+    }
+
+    function triggerStageClear() {
+      if (isStageClear) return;
+      isStageClear = true;
+      stopWebSwing();
+      goalBeacon.visible = false;
+      document.getElementById('alert-banner').classList.remove('active');
+      playSound('victory');
+
+      const secsNum = parseFloat(finalTimeStr);
+      let rank = 'C';
+      let rankClass = 'rank-c';
+      if (secsNum <= 45) { rank = 'S'; rankClass = 'rank-s'; }
+      else if (secsNum <= 65) { rank = 'A'; rankClass = 'rank-a'; }
+      else if (secsNum <= 90) { rank = 'B'; rankClass = 'rank-b'; }
+
+      document.getElementById('final-tokens').textContent = `${collectedTokens}/${TOTAL_TOKENS}`;
+      document.getElementById('final-time').textContent = `${finalTimeStr}s`;
+      const rankEl = document.getElementById('final-rank');
+      rankEl.textContent = rank;
+      rankEl.className = `stat-val ${rankClass}`;
+
+      setTimeout(() => {
+        document.getElementById('victory-screen').classList.add('show');
+      }, 600);
+    }
+
+    function resetGame() {
+      collectedTokens = 0;
+      document.getElementById('tokenCount').textContent = '0';
+      pos.set(0, 0, 12);
+      velX = 0;
+      velY = 0;
+      velZ = 0;
+      facingAngle = Math.PI;
+      camYaw = 0;
+      camPitch = 0.28;
+      isSwinging = false;
+      isStageClear = false;
+      webLine.visible = false;
+      goalBeacon.visible = false;
+      document.getElementById('alert-banner').classList.remove('active');
+      document.getElementById('victory-screen').classList.remove('show');
+      startTime = performance.now();
+      spawnAllTokens();
+    }
+
+    spawnAllTokens();
+
+    // --- MAIN SIMULATION LOOP ---
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      if (zipTimer > 0) zipTimer--;
+
+      if (!isStageClear) {
+        finalTimeStr = ((performance.now() - startTime) / 1000).toFixed(1);
+        document.getElementById('timer').textContent = finalTimeStr;
+      }
+
+      document.getElementById('altMeter').textContent = Math.max(0, Math.round(pos.y));
+
+      // Check Beacon Ending Trigger
+      if (goalBeacon.visible) {
+        beaconRing.scale.setScalar(1 + Math.sin(elapsed * 5) * 0.08);
+        if (Math.hypot(pos.x, pos.z) < 4.2 && pos.y < 8.0) {
+          triggerStageClear();
+        }
+      }
+
+      if (isStageClear) {
+        pos.y = 0;
+        player.position.copy(pos);
+        spideyBody.position.y = 1.05;
+        leftLeg.rotation.x = -0.9;
+        rightLeg.rotation.x = 0.6;
+        leftArm.rotation.x = -0.5;
+        rightArm.rotation.x = 0.4;
+
+        camYaw += 0.85 * dt;
+        player.rotation.y = camYaw;
+
+        const camDist = 8.5;
+        camera.position.lerp(
+          new THREE.Vector3(pos.x + Math.sin(camYaw) * camDist, pos.y + 3.2, pos.z + Math.cos(camYaw) * camDist),
+          0.12
+        );
+        camera.lookAt(pos.x, pos.y + 1.4, pos.z);
+        renderer.render(scene, camera);
+        return;
+      }
+
+      // Combine Keyboard + Joystick Input
+      let rawX = joyX;
+      let rawZ = joyZ;
+      if (keys['KeyW'] || keys['ArrowUp']) rawZ -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) rawZ += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) rawX -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) rawX += 1;
+
+      const inputVec = new THREE.Vector2(rawX, rawZ);
+      const isMoving = inputVec.lengthSq() > 0.02;
+
+      if (isMoving) {
+        const mag = Math.min(inputVec.length(), 1);
+        inputVec.normalize();
+
+        const sinY = Math.sin(camYaw);
+        const cosY = Math.cos(camYaw);
+        const worldX = inputVec.x * cosY + inputVec.y * sinY;
+        const worldZ = -inputVec.x * sinY + inputVec.y * cosY;
+
+        const targetAngle = Math.atan2(worldX, worldZ);
+        facingAngle = lerpAngle(facingAngle, targetAngle, Math.min(1, 14 * dt));
+
+        if (zipTimer <= 0) {
+          const targetSpeed = isSwinging ? 30 : 22;
+          velX = THREE.MathUtils.lerp(velX, worldX * targetSpeed * mag, 0.22);
+          velZ = THREE.MathUtils.lerp(velZ, worldZ * targetSpeed * mag, 0.22);
+        }
+      } else if (!isSwinging && zipTimer <= 0) {
+        velX *= 0.82;
+        velZ *= 0.82;
+      }
+
+      // Web-Swing Active Reel Upward & Forward
+      if (isSwinging) {
+        swingTimer++;
+        if (swingTimer < 38) {
+          velY = Math.max(velY, 0.68);
+        } else {
+          velY -= 0.015;
+        }
+        const handWorld = new THREE.Vector3(pos.x, pos.y + 2.0, pos.z);
+        webGeo.setFromPoints([handWorld, webAnchor]);
+      } else {
+        velY -= 0.022;
+      }
+
+      // Move Spider-Man
+      pos.x += velX * dt;
+      pos.z += velZ * dt;
+      pos.y += velY;
+
+      // City Boundary
+      pos.x = Math.max(-CITY_LIMIT, Math.min(CITY_LIMIT, pos.x));
+      pos.z = Math.max(-CITY_LIMIT, Math.min(CITY_LIMIT, pos.z));
+
+      // Skyscraper Rooftop Landing & Wall-Climbing
+      let floorY = 0;
+      let isWallRunning = false;
+
+      for (const b of buildings) {
+        const inX = Math.abs(pos.x - b.x) < b.halfW + 0.65;
+        const inZ = Math.abs(pos.z - b.z) < b.halfD + 0.65;
+
+        if (inX && inZ) {
+          if (pos.y >= b.height - 1.4 && velY <= 0) {
+            floorY = Math.max(floorY, b.height);
+          } else if (pos.y < b.height - 1.4) {
+            const overlapX = (b.halfW + 0.65) - Math.abs(pos.x - b.x);
+            const overlapZ = (b.halfD + 0.65) - Math.abs(pos.z - b.z);
+            if (overlapX < overlapZ) {
+              pos.x += pos.x > b.x ? overlapX : -overlapX;
+            } else {
+              pos.z += pos.z > b.z ? overlapZ : -overlapZ;
+            }
+            if (isMoving) {
+              velY = 0.85;
+              isWallRunning = true;
+            }
+          }
+        }
+      }
+
+      if (pos.y <= floorY && velY <= 0 && !isWallRunning) {
+        pos.y = floorY;
+        velY = 0;
+        isGrounded = true;
+        if (isSwinging && swingTimer > 8) stopWebSwing();
+      } else {
+        isGrounded = false;
+      }
+
+      // Animate Spider-Man Pose
+      player.position.copy(pos);
+      player.rotation.y = facingAngle;
+      spideyBody.position.y = 1.3;
+
+      if (isSwinging) {
+        rightArm.rotation.x = -2.6;
+        leftArm.rotation.x = 0.6;
+        leftLeg.rotation.x = -0.8;
+        rightLeg.rotation.x = 0.5;
+      } else if (isWallRunning) {
+        const climb = elapsed * 20;
+        leftArm.rotation.x = -1.6 + Math.sin(climb) * 0.7;
+        rightArm.rotation.x = -1.6 - Math.sin(climb) * 0.7;
+        leftLeg.rotation.x = Math.sin(climb) * 0.8;
+        rightLeg.rotation.x = -Math.sin(climb) * 0.8;
+      } else if (!isGrounded) {
+        leftArm.rotation.x = -0.9;
+        rightArm.rotation.x = -0.9;
+        leftLeg.rotation.x = -0.7;
+        rightLeg.rotation.x = 0.6;
+      } else if (isMoving) {
+        const stride = elapsed * 16;
+        leftLeg.rotation.x = Math.sin(stride) * 0.95;
+        rightLeg.rotation.x = -Math.sin(stride) * 0.95;
+        leftArm.rotation.x = -Math.sin(stride) * 0.85;
+        rightArm.rotation.x = Math.sin(stride) * 0.85;
+      } else {
+        leftLeg.rotation.x *= 0.8;
+        rightLeg.rotation.x *= 0.8;
+        leftArm.rotation.x *= 0.8;
+        rightArm.rotation.x *= 0.8;
+      }
+
+      // Spin & Collect Spider-Tech Tokens
+      for (let i = tokens.length - 1; i >= 0; i--) {
+        const tok = tokens[i];
+        tok.rotation.y += 2.8 * dt;
+        tok.rotation.x += 1.4 * dt;
+
+        const dx = pos.x - tok.position.x;
+        const dy = (pos.y + 1.3) - tok.position.y;
+        const dz = pos.z - tok.position.z;
+        if (dx * dx + dy * dy + dz * dz < 5.0) {
+          scene.remove(tok);
+          tokens.splice(i, 1);
+          collectedTokens++;
+          document.getElementById('tokenCount').textContent = collectedTokens;
+          playSound('token');
+
+          if (collectedTokens >= TOTAL_TOKENS) {
+            goalBeacon.visible = true;
+            document.getElementById('alert-banner').classList.add('active');
+          }
+        }
+      }
+
+      // 3D Spherical Orbit Camera (Yaw + Pitch so you can look UP & DOWN freely)
+      const speed = Math.hypot(velX, velZ);
+      const camDist = 14.5 + Math.min(5, speed * 0.14);
+      const horizDist = Math.cos(camPitch) * camDist;
+      const vertOffset = Math.sin(camPitch) * camDist;
+
+      const camTarget = new THREE.Vector3(
+        pos.x + Math.sin(camYaw) * horizDist,
+        Math.max(1.2, pos.y + 2.2 + vertOffset),
+        pos.z + Math.cos(camYaw) * horizDist
+      );
+      camera.position.lerp(camTarget, 0.18);
+
+      // Look higher in the sky when tilting camera up
+      const lookY = pos.y + 2.2 - Math.sin(camPitch) * 6.0;
+      camera.lookAt(pos.x, lookY, pos.z);
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
